@@ -301,3 +301,5 @@ alb_name = bounded_name(config.product, config.environment, "alb", "web", max_le
 No CI pipeline is defined yet. Deploying needs Docker + Docker Compose v2
 (or `floci-cli`), network access to Docker Hub (rate limits: `REQUIREMENTS.md`
 section 2) and to PyPI on the first `uv sync`.
+
+**Makefile help:** `make help` (the default goal) of the Makefile is self-documented: it lists the targets by section and the overridable variables, read from the `## Description` comments. Put `## Description` on the line of a new target (`##@ Name` starts a section) and on the line above a new overridable `VAR ?= value` (on the same line the comment adds spaces to the value); plain explanations use a single `#`.

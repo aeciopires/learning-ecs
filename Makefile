@@ -12,13 +12,17 @@ SHELL := /bin/bash
 
 # A module's stack id (see docs/LEARNING-PATH.md, or `uv run cdk list`).
 # cdk-synth: empty = every stack. cdk-deploy: required ("all" = every stack).
+## Stack id (cdk-synth: empty = every stack; cdk-deploy: required, all = every stack)
 STACK ?=
 # SKIP_COVERAGE_CHECK=1 makes `make coverage` report without failing below 80%.
+## 1 makes coverage report without failing below 80%
 SKIP_COVERAGE_CHECK ?=
 # Variables loaded before every cdk-* command: your .env if it exists,
 # otherwise .env.example (which already points at floci).
+## Variables loaded before every cdk-* command (.env if it exists, otherwise .env.example)
 ENV_FILE ?= $(if $(wildcard .env),.env,.env.example)
 # Extra regions for floci-prune/cdk-resources (module 18 deploys to several).
+## Extra regions for floci-prune and cdk-resources (module 18 deploys to several)
 REGIONS ?=
 
 COMPOSE := docker compose
@@ -30,9 +34,24 @@ LOAD_ENV := set -a; source $(ENV_FILE); set +a;
 .PHONY: help check typecheck lint test coverage cdk-synth cdk-diff cdk-deploy cdk-destroy cdk-resources \
 	floci-start floci-stop floci-status floci-destroy floci-prune
 
+##@ General
+
+# Self-documented help. To show a new target in the help, add a comment
+# starting with "##" on the line of the target ("target: ## Description").
+# "##@ Name" starts a new section. Variables that can be overridden from the
+# command line are documented with a "## Description" line just above the
+# "VAR ?= value" line (a comment on the same line would add spaces to the
+# value). Plain explanations use a single "#".
 help: ## Show this list of targets
-	@echo "Targets:"
-	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
+	@awk 'BEGIN { FS = ":.*## " } \
+		/^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5); next } \
+		/^[a-zA-Z0-9_.-]+:.*## / { printf "  \033[36m%-21s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@awk '/^## / { desc = substr($$0, 4); next } \
+		/^[A-Z_][A-Z0-9_]* *[?]=/ && desc != "" { n = split($$0, kv, / *[?]= */); def = (n > 1 && kv[2] != "") ? kv[2] : "empty"; \
+			if (def ~ /[$$][(](shell|if) /) def = "computed, see the Makefile"; \
+			if (!found++) printf "\n\033[1mVariables (override with make TARGET VAR=value)\033[0m\n"; \
+			printf "  \033[36m%-21s\033[0m %s (default: %s)\n", kv[1], desc, def } \
+		{ desc = "" }' $(MAKEFILE_LIST)
 	@echo ""
 	@echo "Examples:"
 	@echo "  make cdk-synth STACK=FargateServiceStack   make cdk-deploy STACK=AlbStack"
@@ -40,6 +59,8 @@ help: ## Show this list of targets
 
 check: ## Check your OS + every required/recommended/optional tool (see REQUIREMENTS.md section 3)
 	@bash scripts/check-deps.sh
+
+##@ Python: quality
 
 # Module directories start with a digit (01_network, ...), which is not a
 # valid Python package name, so each stack.py is checked on its own.
@@ -65,7 +86,7 @@ coverage: ## Run every test with a coverage report (fails below 80%; SKIP_COVERA
 	uv run pytest tests --cov --cov-report=term-missing --cov-report=html \
 		$(if $(SKIP_COVERAGE_CHECK),--cov-fail-under=0)
 
-# --- floci (the local AWS emulator) -------------------------------------------
+##@ floci (the local AWS emulator)
 
 floci-status: ## Show whether floci is running, and its URLs
 	@state="$$(docker inspect -f '{{.State.Status}}{{if and .State.Running .State.Health}} ({{.State.Health.Status}}){{end}}' $(FLOCI_CONTAINER) 2>/dev/null || echo 'not created')"; \
@@ -123,7 +144,7 @@ cdk-resources: ## List every resource a deployed stack created, via the AWS CLI 
 floci-prune: ## List VPCs floci left behind after cdk destroy; APPLY=yes deletes them (floci only)
 	$(LOAD_ENV) uv run python scripts/floci_prune.py $(foreach r,$(REGIONS),--region $(r)) $(if $(filter yes,$(APPLY)),--apply)
 
-# --- CDK shortcuts -------------------------------------------------------------
+##@ CDK shortcuts
 
 cdk-synth: ## Synthesize one stack (STACK=AlbStack) or every stack
 	$(LOAD_ENV) uv run cdk synth $(if $(STACK),$(STACK),--all --quiet)
